@@ -10,6 +10,9 @@ const ROOM = /^[A-Za-z0-9_-]{22}$/;
 const WIND = ['東', '南', '西', '北'];
 const KANJI = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 const CALL = { chi: 'チー', pon: 'ポン', minkan: 'カン(大明槓)', ankan: 'カン(暗槓)', kakan: 'カン(加槓)' };
+// 自動再生の速さ(設計書「自動再生の速さ」): [ツモの間, ほかの出来事の間](ミリ秒)。1 がいちばんゆっくり
+const SPEEDS = [[380, 820], [190, 410], [95, 205]];
+const SPEED_KEY = 'ft.replaySpeed';
 
 // アドレスの ?replay=… を読む。部屋の番号の形でなければ null
 export function replayFromUrl() {
@@ -42,6 +45,9 @@ export function createReplay(d) {
   let cur = null; // 再生中の局: { mr, row, rp, k, seat, open, names, icons }
   let timer = null;
   let refreshList = null; // 局の一覧を出しているときの描き直し
+  // 自動再生の速さ(0〜2)。この端末に覚えておく(保存できない環境でも、その場では選べる)
+  let speed = 0;
+  try { const v = Number(localStorage.getItem(SPEED_KEY)); if (Number.isInteger(v) && v >= 0 && v < SPEEDS.length) speed = v; } catch { /* 保存できない環境 */ }
 
   // ---- 操作の部品(卓の左と右) ----
   const bar = el('div'); bar.id = 'replay'; bar.hidden = true;
@@ -61,9 +67,19 @@ export function createReplay(d) {
   const next = button('次', () => { stopAuto(); show(cur.k + 1, { result: true }); }, 'next');
   const last = button('最後', () => { stopAuto(); show(cur.rp.walls.length - 1, { result: true }); });
   const auto = button('自動再生', () => toggleAuto());
+  // 速さ: 押すたびに 1→2→3→1。再生中なら次の1手から変わる
+  const speedBtn = button('', () => { speed = (speed + 1) % SPEEDS.length; syncSpeed(); try { localStorage.setItem(SPEED_KEY, String(speed)); } catch { /* 保存できない環境 */ } });
+  const syncSpeed = () => {
+    speedBtn.textContent = `速さ ${speed + 1}`;
+    speedBtn.setAttribute('aria-label', `自動再生の速さ ${speed + 1}(3段階。押すと変わる)`);
+  };
+  syncSpeed();
   first.setAttribute('aria-label', '最初の出来事へ'); prev.setAttribute('aria-label', '1手戻る');
   next.setAttribute('aria-label', '1手進む'); last.setAttribute('aria-label', '最後の出来事へ');
-  steps.append(first, prev, next, last, auto);
+  // 最初と最後は1行に並べる(右の列が手牌の帯にかからないように)
+  const ends = el('div', null, 'rp-ends');
+  ends.append(first, last);
+  steps.append(ends, prev, next, auto, speedBtn);
   bar.append(info, steps);
 
   // ---- 1手ずつ ----
@@ -113,7 +129,8 @@ export function createReplay(d) {
     auto.textContent = '止める'; auto.setAttribute('aria-pressed', 'true');
     const tick = () => {
       const ev = cur.rp.events[0][cur.k + 1];
-      timer = setTimeout(() => { show(cur.k + 1, { result: true }); if (timer && cur.k < lastOf()) tick(); else stopAuto(); }, ev?.type === 'draw' ? 380 : 820);
+      const [drawMs, otherMs] = SPEEDS[speed];
+      timer = setTimeout(() => { show(cur.k + 1, { result: true }); if (timer && cur.k < lastOf()) tick(); else stopAuto(); }, ev?.type === 'draw' ? drawMs : otherMs);
     };
     tick();
   }
