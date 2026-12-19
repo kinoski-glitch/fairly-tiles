@@ -37,7 +37,7 @@ test('ログだけで、終わった局を検証し直せる。ログを書き�
   await session.rx;
   const log = relay.entries.map((e) => JSON.parse(JSON.stringify(e)));
 
-  const rep = await verifyRoomLog(log);
+  const rep = await verifyRoomLog(log, { replay: true });
   assert.ok(rep.log);
   assert.equal(rep.rounds.length, 2);
   assert.ok(rep.rounds[0].ok && rep.rounds[1].ok, JSON.stringify(rep.rounds));
@@ -49,6 +49,10 @@ test('ログだけで、終わった局を検証し直せる。ログを書き�
     assert.equal(rep.ok, false);
   } else assert.equal(rep.ok, true);
 
+  // 牌譜(段階7): 検証OKの局に、席ごとの出来事と、出来事ごとの山の位置が付く
+  assert.deepEqual(rep.matches[0].players.map((p) => p.name).sort(), ['P0', 'P1', 'P2', 'P3']);
+  for (const row of rep.rounds) checkReplay(row.replay);
+
   // ログの1件(打牌の位置)を書き換える → 署名が合わない
   const bad = log.map((e) => JSON.parse(JSON.stringify(e)));
   const i = bad.findIndex((e) => e.msg.kind === 'act' && e.msg.body.type === 'discard');
@@ -57,3 +61,31 @@ test('ログだけで、終わった局を検証し直せる。ログを書き�
   assert.equal(rep2.ok, false);
   assert.match(rep2.problems.join(), /ログ: 署名/);
 });
+
+// 牌譜の形を確かめる。出来事はどの席でも同じ順に並び、ツモの牌は山のその位置の牌で、本人にしか見えない
+function checkReplay(rp) {
+  assert.ok(rp, '検証OKの局には牌譜が付く');
+  assert.equal(rp.v, 1);
+  assert.equal(rp.events.length, rp.n);
+  const len = rp.walls.length, size = rp.order.length;
+  for (const ev of rp.events) {
+    assert.equal(ev.length, len);
+    ev.forEach((e, i) => assert.equal(e.type, rp.events[0][i].type));
+  }
+  rp.events.forEach((ev, s) => { assert.equal(ev[0].type, 'roundStart'); assert.equal(ev[0].seat, s); });
+  assert.match(rp.events[0][len - 1].type, /^(agari|ryuukyoku)$/);
+  // 配牌は山の先頭から(花牌なしの四人打ち)
+  const dealt = rp.events.flatMap((ev) => ev[0].hand).sort((x, y) => x - y);
+  assert.deepEqual(dealt, rp.order.slice(0, 13 * rp.n).sort((x, y) => x - y));
+  assert.deepEqual(rp.events[0][0].doraIndicators, [rp.order[size - 10]]);
+  let draws = 0;
+  rp.events[0].forEach((e, i) => {
+    if (e.type !== 'draw') return;
+    draws++;
+    const w = rp.walls[i];
+    const at = e.rinshan ? size - 11 - (w.replaced - 1) : w.next - 1;
+    assert.equal(rp.events[e.seat][i].tile, rp.order[at]);
+    rp.events.forEach((ev, s) => { if (s !== e.seat) assert.equal(ev[i].tile, null); });
+  });
+  assert.ok(draws > 0);
+}

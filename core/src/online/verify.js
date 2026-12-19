@@ -23,7 +23,8 @@ const WIND = '東南西北';
  * 1つの部屋で続けた対局は、すべて順に検証する(matches)。rounds・seats・final は最初の対局のもの(古い使い方のため)
  */
 // onRound(row, match): 局を1つ確かめるたびに呼ぶ(検証のページで、進み具合を見せるため)
-export async function verifyRoomLog(entries, { idleMs = 300, onRound = () => {} } = {}) {
+// replay: 検証OKの局に牌譜(row.replay)を付ける(設計書「段階7: 牌譜の再生」)。match.players に席ごとの名前とアイコン
+export async function verifyRoomLog(entries, { idleMs = 300, onRound = () => {}, replay = false } = {}) {
   const report = { log: null, seats: null, rounds: [], ok: false, final: null, problems: [], matches: [] };
   if (!entries.length) { report.problems.push('ログが空'); return report; }
   const room = entries[0].msg.room;
@@ -41,9 +42,10 @@ export async function verifyRoomLog(entries, { idleMs = 300, onRound = () => {} 
   if (session.failed) { report.problems.push('ログ: ' + session.failed.message); return report; }
   if (!state.matches.length) { report.problems.push('まだ始まっていない'); return report; }
   const names = new Map([...state.joins.values()].map((j) => [j.pub, j.name]));
+  const joins = state.joins;
 
   for (const m of state.matches) {
-    const mr = await verifyMatch({ m, channel: session.channel(m.epoch), observer, names, idleMs, onRound });
+    const mr = await verifyMatch({ m, channel: session.channel(m.epoch), observer, names, joins, idleMs, onRound, replay });
     // 各端末が送った結果が、ログから計算し直した結果と一致するか
     if (mr.computed) {
       for (const [pub, body] of m.results) {
@@ -64,7 +66,7 @@ export async function verifyRoomLog(entries, { idleMs = 300, onRound = () => {} 
 const stripResult = ({ matchId, tag, ...rest }) => rest;
 
 // 1つの対局を見物人として最後まで(またはログの終わりまで)なぞる
-async function verifyMatch({ m, channel, observer, names, idleMs, onRound }) {
+async function verifyMatch({ m, channel, observer, names, joins, idleMs, onRound, replay }) {
   const start = m.start;
   const mr = { n: m.n + 1, matchId: m.matchId, seats: null, rounds: [], final: null, problems: [], computed: null, ok: false };
   const rules = sanitizeRules(start.rules);
@@ -79,12 +81,13 @@ async function verifyMatch({ m, channel, observer, names, idleMs, onRound }) {
     } catch (e) { mr.problems.push('場決め: ' + e.message); return mr; }
   }
   mr.seats = seats.map((p, w) => `${WIND[w]} ${names.get(p)}`);
+  mr.players = seats.map((p) => { const j = joins.get(p); return { name: j?.name ?? '?', icon: j?.icon ?? null, cpu: !!j?.cpu }; });
   channel.setSeats(seats);
 
   // 局ごとの結果を集めながら、最後まで(またはログの終わりまで)進める
   const box = channel.mailbox(-1);
   const run = playOnlineMatch({
-    device: observer, seat: -1, conn: null, inbox: box, send: () => {}, matchId: start.matchId, rules, firstDealer, countOpen: true,
+    device: observer, seat: -1, conn: null, inbox: box, send: () => {}, matchId: start.matchId, rules, firstDealer, countOpen: true, replay,
     onRound: (res, params, info) => {
       const row = { n: mr.rounds.length + 1, label: `${WIND[params.roundWind]}${params.roundNumber + 1}局 ${params.honba}本場`, members: info.members };
       if (info.cut) { row.ok = null; row.result = `打ち切り(席${res.dropped}の切断。満貫払いでやり直し)`; } else {
@@ -96,6 +99,7 @@ async function verifyMatch({ m, channel, observer, names, idleMs, onRound }) {
           : `流局(${res.reason})`;
         if (res.penalty) row.result += `。席${res.penalty.seat}が局後に切断(満貫払い)`;
         if (info.openBeforeSecret !== undefined) { row.openDuringRound = info.openBeforeSecret; row.size = info.size; }
+        if (row.ok === true && info.replay) row.replay = info.replay;
       }
       const proxy = start.players.map((_, s) => s).filter((s) => !info.members.includes(s));
       if (proxy.length) row.result += `。代走: ${proxy.map((s) => '席' + s).join('・')}`;

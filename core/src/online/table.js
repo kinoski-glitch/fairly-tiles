@@ -408,13 +408,25 @@ function concatBytes(a, b) { const out = new Uint8Array(a.length + b.length); ou
 // 結果が一致すれば { ok: true }。ルールに合わない操作があれば、その席を返す。
 // 代走の席(proxy)は、記録ではなく代走の規則(ツモ切り・見送り)で答える
 export const proxyAnswer = (req) => (req.type === 'turn' ? { type: 'discard', tile: req.drawn } : { type: 'pass' });
-export async function referee({ order, record, params, rules, result, proxy = [] }) {
+// capture: 牌譜を記録する(設計書「段階7: 牌譜の再生」)。検証OKのときだけ、答えに replay を付ける:
+//   { v: 1, n: 人数, params: 局の始めの条件, order: 開けた山, events: 席ごとの出来事の列, walls: 出来事ごとの山の位置 }
+//   出来事は全員に同じ順で届くので、events[s][i] はどの席でも同じ瞬間。walls[i] はその出来事を出したときの山の位置
+export async function referee({ order, record, params, rules, result, proxy = [], capture = false }) {
   const queues = record.map((q) => q.slice());
-  const conns = record.map((_, s) => ({ notify() {}, ask: async (req) => (proxy.includes(s) ? proxyAnswer(req) : queues[s].shift() ?? null) }));
+  const wall = new LocalWall(order);
+  const events = record.map(() => []), walls = [];
+  const conns = record.map((_, s) => ({
+    notify(ev) {
+      if (!capture) return;
+      if (s === 0) walls.push({ next: wall.next, liveEnd: wall.liveEnd, replaced: wall.replaced, doraShown: wall.doraShown });
+      events[s].push(JSON.parse(JSON.stringify(ev)));
+    },
+    ask: async (req) => (proxy.includes(s) ? proxyAnswer(req) : queues[s].shift() ?? null),
+  }));
   proxy.forEach((s) => { queues[s] = []; });
   let ref;
   try {
-    ref = await new Round({ conns, io: new LocalIO(new LocalWall(order), { proxy }), ...params, rules: { ...rules, timeLimit: null }, strict: true }).run();
+    ref = await new Round({ conns, io: new LocalIO(wall, { proxy }), ...params, rules: { ...rules, timeLimit: null }, strict: true }).run();
   } catch (e) {
     if (e instanceof RuleViolation) return { ok: false, seat: e.seat, reason: e.message };
     return { ok: false, seat: null, reason: '審判が進められない: ' + e.message };
@@ -427,7 +439,9 @@ export async function referee({ order, record, params, rules, result, proxy = []
     wins: (x.wins || []).map((w) => ({ seat: w.seat, from: w.from, tile: w.tile, han: w.result.han, fu: w.result.fu, total: w.result.total })),
   });
   if (pick(ref) !== pick(result)) return { ok: false, seat: null, reason: '局の結果が審判と一致しない' };
-  return { ok: true };
+  if (!capture) return { ok: true };
+  const { dealer, roundWind, roundNumber, honba, kyotaku, scores } = params;
+  return { ok: true, replay: { v: 1, n: record.length, params: { dealer, roundWind, roundNumber, honba, kyotaku, scores: scores.slice() }, order: order.slice(), events, walls } };
 }
 
 // ---- 切断の罰(満貫払い。三人打ちは北家の分がない) ----
@@ -475,9 +489,10 @@ const deckTiles = (tiles) => (tiles.length === 108 ? { tiles } : { size: tiles.l
  *   この2つがあると、つながっていない人が dropAfterMs 続いたら切断の票を送る
  * signal: 止めるための AbortSignal(退出したとき。切断の票の見張りを止める)
  * countOpen: 局後の秘密を開ける前に、ログだけで開けられる牌を数えて onRound に渡す(検証の道具用)
+ * replay: 局後の検証で牌譜を記録して、onRound の info.replay に渡す(検証OKの局だけ。設計書「段階7: 牌譜の再生」)
  * 席を持たない見物人(seat に席の番号以外)としても動かせる。そのときは何も送らず、ログを読んで同じ判断をする
  */
-export async function playOnlineMatch({ device, seat, conn, inbox, send, matchId, rules, firstDealer, onRound = () => {}, pubs = null, presence = null, dropAfterMs = 120000, voteEveryMs = 2000, signal = null, countOpen = false }) {
+export async function playOnlineMatch({ device, seat, conn, inbox, send, matchId, rules, firstDealer, onRound = () => {}, pubs = null, presence = null, dropAfterMs = 120000, voteEveryMs = 2000, signal = null, countOpen = false, replay = false }) {
   const n = playersOf(rules);
   const all = Array.from({ length: n }, (_, s) => s);
   const conns = all.map((s) => (s === seat ? conn : null));
@@ -533,10 +548,10 @@ export async function playOnlineMatch({ device, seat, conn, inbox, send, matchId
       if (countOpen) { openBeforeSecret = 0; for (let p = 0; p < deck.size; p++) if (deck.open(p, { own: false }) !== null) openBeforeSecret++; }
       for (const [s, b] of secrets) deck.addSecret(s, b);
       const order = deck.openAll();
-      const verdict = await referee({ order, record: io.record, params, rules, result, proxy });
+      const { replay: rec, ...verdict } = await referee({ order, record: io.record, params, rules, result, proxy, capture: replay });
       result.verified = verdict;
       conn?.notify({ type: 'verified', round: r, ...verdict });
-      onRound(result, params, { order, verdict, members, openBeforeSecret, size: deck.size });
+      onRound(result, params, { order, verdict, members, openBeforeSecret, size: deck.size, replay: rec ?? null });
       return result;
     } catch (e) {
       if (!(e instanceof RoundCut)) throw e;
