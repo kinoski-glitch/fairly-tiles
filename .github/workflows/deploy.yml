@@ -1,0 +1,63 @@
+# テストして、Cloudflare Workers に公開する(設計書「サーバーと公開」、手順は docs/deploy.md)。
+#   main に入ったら本番(fairly-tiles)、stage で始まるブランチは試験用(fairly-tiles-dev)
+# Cloudflare の API トークンとアカウント ID は、GitHub の Secrets(CLOUDFLARE_API_TOKEN・CLOUDFLARE_ACCOUNT_ID)に登録する。
+# 登録するまでは、テストだけ流して公開は飛ばす。使う actions は版をコミットの番号で固定する。
+# 声の音声は非公開のリポジトリ(<持ち主>/fairly-tiles-voice)にあり、読み取り専用のデプロイキー(Secrets の VOICE_DEPLOY_KEY)で取ってくる。
+# 本番(main)は、声の音声がそろわないと公開しない。試験用は声なしでも公開する(設計書「声の置き場所」)。
+# 本番を作ったコミットの番号を /version.txt に書く(設計書「配っているコードを確かめる」)。
+name: テストと公開
+on:
+  push:
+    branches: [main, 'stage*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    env:
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      HAS_VOICE_KEY: ${{ secrets.VOICE_DEPLOY_KEY != '' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: 声の音声を取ってくる
+        if: env.HAS_VOICE_KEY == 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: ${{ github.repository_owner }}/fairly-tiles-voice
+          ssh-key: ${{ secrets.VOICE_DEPLOY_KEY }}
+          path: voice-audio
+          persist-credentials: false
+      - run: npm ci
+      - run: npm test
+      - name: 画面をまとめる
+        env:
+          VOICE_AUDIO_DIR: voice-audio
+        run: |
+          npm run web:build
+          echo "$GITHUB_SHA" > web/dist/site/version.txt
+          echo "声のまとまり: $(ls web/dist/site/voices | wc -l) 個"
+      - name: 本番は声がそろっているかを確かめる
+        if: github.ref_name == 'main' && env.HAS_TOKEN == 'true'
+        run: |
+          n=$(node -e "const m=require('./assets/voice/voices.json'); console.log(Object.keys(m.packs||{}).length + (m.narrator ? 1 : 0))")
+          have=$(ls web/dist/site/voices | wc -l)
+          if [ "$have" != "$n" ]; then echo "声のまとまりが $have 個しかない($n 個のはず)。Secrets の VOICE_DEPLOY_KEY を確かめる(docs/deploy.md)"; exit 1; fi
+      - name: 公開
+        if: env.HAS_TOKEN == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then npx wrangler deploy --env=""; else npx wrangler deploy --env dev; fi
+      - name: 公開を飛ばした理由
+        if: env.HAS_TOKEN != 'true'
+        run: echo "CLOUDFLARE_API_TOKEN が登録されていないので、公開は飛ばしました(docs/deploy.md)"

@@ -1,0 +1,27 @@
+// Cloudflare Workers の設定(設計書「サーバーと公開」)。
+// 公開は GitHub Actions が行う(.github/workflows/deploy.yml)。main は本番、それ以外のブランチは試験用(env.dev)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fairly-tiles",
+  "main": "server/src/worker.js",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "web/dist/site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "ACCOUNTS", "class_name": "Accounts" }, { "name": "LOBBY", "class_name": "Lobby" }]
+  },
+  // v2: アカウント(パスキーでのログイン)用、v3: ランダム戦の待合室用の Durable Object を足した
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }, { "tag": "v3", "new_sqlite_classes": ["Lobby"] }],
+  "observability": { "enabled": true },
+  "env": {
+    "dev": {
+      "name": "fairly-tiles-dev",
+      "durable_objects": {
+        "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "ACCOUNTS", "class_name": "Accounts" }, { "name": "LOBBY", "class_name": "Lobby" }]
+      }
+    }
+  }
+}

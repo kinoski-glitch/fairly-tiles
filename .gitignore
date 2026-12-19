@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.wrapped.html
+# tile rendering intermediates (regenerate with tools/tiles)
+tools/tiles/faces/
+tools/tiles/out/
+tools/tiles/hand5/
+tools/tiles/test*/
+__pycache__/
+.DS_Store
+.wrangler/
+
+# 声の音声は公開リポジトリに入れない(非公開の fairly-tiles-voice に置く。設計書「声の置き場所」)
+assets/voice/*.mp3
+assets/voice/*.wav
+voice-audio/

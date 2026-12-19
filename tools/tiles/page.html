@@ -1,0 +1,283 @@
+<title>牌の3D試作</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Yuji+Syuku&display=swap">
+<style>
+/* layout: one column; the game screen is a fixed 844x390 stage scaled to the column width, then a tile gallery */
+:root {
+  --bg: #eef2ee; --surface: #ffffff; --ink: #1d2823; --muted: #56675e; --line: #d3dcd5; --accent: #2f5d46; --accent-ink: #ffffff;
+  --felt: #2f5d46; --felt-dark: #24493a; --felt-panel: #1f4033; --felt-line: #4f7d65; --on-felt: #eef3ef; --on-felt-muted: #c9dccf;
+  --tile-ink: #2a2118; --tile-face: #faf6ea; --mark: #f0c860;
+  --f-display: 'Yuji Syuku', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  --f-body: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111814; --surface: #19231e; --ink: #e4ede7; --muted: #9db0a5; --line: #2b3a32; --accent: #7cc39c; --accent-ink: #0f1a14; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #111814; --surface: #19231e; --ink: #e4ede7; --muted: #9db0a5; --line: #2b3a32; --accent: #7cc39c; --accent-ink: #0f1a14; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 900px; margin: 0 auto; padding-block: 24px 48px; display: grid; gap: 18px; }
+h1 { font-family: var(--f-display); font-weight: 400; font-size: 30px; line-height: 1.3; margin: 0; }
+h2 { font-size: 17px; margin: 0; }
+p { margin: 0; }
+.lead, .muted { color: var(--muted); }
+section { display: grid; gap: 12px; min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 10px; overflow: hidden; }
+.seg button { font: inherit; font-weight: 700; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: var(--accent); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.stage-wrap { width: 100%; overflow: hidden; border-radius: 12px; }
+.stage { position: relative; width: 844px; height: 390px; transform-origin: 0 0; background: var(--felt); color: var(--on-felt);
+  font-family: var(--f-body); overflow: hidden; }
+.spr { position: absolute; background-repeat: no-repeat; }
+.spr.dim { filter: brightness(.8); }
+.panel { position: absolute; background: var(--felt-panel); border: 1px solid var(--felt-line); border-radius: 8px; }
+.panel .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; }
+.panel .round { font-family: var(--f-display); font-size: 14px; }
+.panel .small { font-size: 10px; color: var(--on-felt-muted); }
+.score { position: absolute; font-size: 10.5px; font-weight: 700; white-space: nowrap; text-align: center; width: 80px; }
+.score span, .tag .wind, .round { font-family: var(--f-display); font-weight: 400; }
+.tag { position: absolute; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 10px 0 4px; box-sizing: border-box;
+  background: var(--felt-panel); border: 1px solid var(--felt-line); border-radius: 20px; }
+.tag .av { width: 30px; height: 30px; border-radius: 15px; background: var(--tile-face); color: var(--tile-ink); font-size: 14px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; }
+.tag .t { display: flex; flex-direction: column; line-height: 1.2; }
+.tag b { font-size: 12px; } .tag small { font-size: 10.5px; color: var(--on-felt-muted); }
+.ui-btn { position: absolute; font-family: var(--f-body); cursor: pointer; }
+.diamond { position: absolute; width: 14px; height: 14px; transform: rotate(45deg); background: var(--mark); border: 1.6px solid var(--tile-ink); box-sizing: border-box; }
+.label { position: absolute; font-size: 11px; color: var(--on-felt-muted); }
+.gallery { background: var(--felt); border-radius: 12px; padding: 14px; display: grid; gap: 10px; overflow-x: auto; }
+.gallery .row { position: relative; }
+.gallery h3 { font-size: 12px; font-weight: 500; color: var(--on-felt-muted); margin: 0; letter-spacing: .04em; }
+ol.ask { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; }
+footer { font-size: 12px; color: var(--muted); }
+</style>
+
+<main>
+  <header style="display:grid;gap:6px">
+    <h1>牌の3D試作</h1>
+    <p class="lead">1つの牌の3Dモデルから描き出した画像だけで組んだゲーム画面です。厚み・光・影はモデルから出ていて、手では描いていません。スマホは横向きにすると実寸に近くなります。</p>
+  </header>
+
+  <section aria-labelledby="h-game">
+    <h2 id="h-game">ゲーム画面</h2>
+    <div class="controls">
+      <span class="muted">卓の傾き</span>
+      <div class="seg" role="group" aria-label="卓の傾き">
+        <button type="button" id="a45" aria-pressed="true">強め(45°)</button>
+        <button type="button" id="a60" aria-pressed="false">弱め(60°)</button>
+      </div>
+    </div>
+    <div class="stage-wrap" id="wrap"><div class="stage" id="stage" role="img" aria-label="試作のゲーム画面。中央の点数表示を4人の河が囲み、上と左右に相手の手牌、下に自分の手牌がある"></div></div>
+    <p class="muted" style="font-size:13px">見た目だけの試作なので、操作はできません。暗い牌はツモ切り、自分の河の横向きの牌はリーチです。</p>
+  </section>
+
+  <section aria-labelledby="h-gal">
+    <h2 id="h-gal">牌の一覧</h2>
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section aria-labelledby="h-ask">
+    <h2 id="h-ask">見てほしいところ</h2>
+    <ol class="ask">
+      <li>牌の質感(象牙色の面、茶色の背、厚み、影)が自然に見えるか</li>
+      <li>卓の傾きは、強め(45°)と弱め(60°)のどちらが見やすいか</li>
+      <li>河の牌と手牌の大きさは足りているか</li>
+    </ol>
+  </section>
+  <footer>牌はBlenderで描き出し、面の文字と絵柄は決定済みのSVG(伝統C もう少し白く・Yuji Syuku・配色②)を貼っています。</footer>
+</main>
+
+<style>/*ATLAS_CSS*/</style>
+<script>
+const SPR = /*SPRITES*/null;
+const TW = 26, TH = 33.8, TT = 19, GAP = 0.6, P = 52, CP = TW + GAP, RP = TH + GAP;
+const ROT = ['up0', 'up90', 'up180', 'up270'];
+const STAND = { 1: 'standRight', 2: 'standBack', 3: 'standLeft' };
+// seat 0 = self (bottom), 1 = right, 2 = across, 3 = left; u runs left-to-right for that player, v away from the centre
+const seatXY = (s, u, v) => (s === 0 ? [u, -v] : s === 1 ? [v, u] : s === 2 ? [-u, v] : [-v, -u]);
+// '~' tsumogiri (dimmed), '*' riichi (sideways)
+const RIVERS = [
+  ['9m', '1p', 'N~', '8p', '1s~', 'W', '2p~', 'S*', '1m~', '9p', 'P~', '8s'],
+  ['S', '9p~', '1m', '2s~', '8m', 'C~', '1s', '7m~', '3p~', 'N', '6m~'],
+  ['W', '1m~', '9s', '7p~', '4m', '6s~', 'N~', '2p', '8p~', '1p~', '3m', '6m~'],
+  ['9p~', 'S', '1s~', '2m', '8s~', '6m~', 'W~', '7s', '4p~', '3p', '5m~', '9s'],
+];
+const HANDS = { 1: 7, 2: 10, 3: 13 };
+const OPP = 0.8; // opponents' hands and melds are drawn a little smaller, so the four lines never meet at the corners
+const MELDS = { 1: [[['0s', 1], ['3s', 0], ['4s', 0]], [['F', 0], ['F', 1], ['F', 0]]], 2: [[['P', 0], ['P', 0], ['P', 1]]] };
+const MY_HAND = ['2m', '3m', '4m', '0p', '6p', '7p', '9s', '9s', 'E', 'E'];
+const MY_MELDS = [[['C', 0], ['C', 1], ['C', 0]]]; // pon of 中 called from across: middle tile sideways
+const DORA = new Set(['E', '0p']);
+const HV = P + 1.5 + 3 * RP + 8; // where the opponents' hands stand
+
+function scene() {
+  const items = [];
+  RIVERS.forEach((list, s) => {
+    let cur = -P, row = 0, inRow = 0;
+    for (const raw of list) {
+      const id = raw.replace(/[~*]/g, ''), side = raw.includes('*'), dim = raw.includes('~');
+      if (inRow === 6 && row < 2) { row++; inRow = 0; cur = -P; }
+      const w = side ? TH : TW, d = side ? TW : TH;
+      const [X, Y] = seatXY(s, cur + w / 2, P + 1.5 + row * RP + d / 2);
+      items.push({ set: ROT[(s + (side ? 1 : 0)) % 4], id, X, Y, dim, sc: 1 });
+      cur += w + GAP; inRow++;
+    }
+  });
+  const tw = TW * OPP, th = TH * OPP, tt = TT * OPP, g = GAP * OPP;
+  for (const s of [1, 2, 3]) {
+    const melds = MELDS[s] || [];
+    const meldLen = melds.reduce((acc, m) => acc + m.reduce((x, [, sw]) => x + (sw ? th : tw) + g, 0) + 5, 0);
+    let cur = -(HANDS[s] * (tw + g) + (melds.length ? 6 + meldLen : 0)) / 2;
+    for (let i = 0; i < HANDS[s]; i++) {
+      const [X, Y] = seatXY(s, cur + tw / 2, HV + tt / 2);
+      items.push({ set: STAND[s], id: 'back', X, Y, sc: OPP }); cur += tw + g;
+    }
+    cur += 6;
+    for (const m of melds) {
+      for (const [id, sw] of m) {
+        const w = sw ? th : tw, d = sw ? tw : th;
+        const [X, Y] = seatXY(s, cur + w / 2, HV + d / 2);
+        items.push({ set: ROT[(s + (sw ? 1 : 0)) % 4], id, X, Y, sc: OPP }); cur += w + g;
+      }
+      cur += 5;
+    }
+  }
+  return items.sort((p, q) => q.Y - p.Y || p.X - q.X);
+}
+
+function spriteEl(setName, id, x, y, scale, cls = '', shadow = false) {
+  const set = SPR[setName], sp = set.sprites[id], s = scale / set.k;
+  const el = document.createElement('div');
+  el.className = 'spr s-' + setName + (shadow ? '-sh' : '') + (cls && !shadow ? ' ' + cls : '');
+  el.style.left = (x - sp.ax * s).toFixed(2) + 'px';
+  el.style.top = (y - sp.ay * s).toFixed(2) + 'px';
+  el.style.width = (sp.w * s).toFixed(2) + 'px';
+  el.style.height = (sp.h * s).toFixed(2) + 'px';
+  el.style.backgroundSize = `${(set.aw * s).toFixed(2)}px ${(set.ah * s).toFixed(2)}px`;
+  el.style.backgroundPosition = `${(-sp.x * s).toFixed(2)}px ${(-sp.y * s).toFixed(2)}px`;
+  return { el, top: y - sp.ay * s, height: sp.h * s };
+}
+// shadows always go underneath every tile, so no shadow can land on a tile's face
+function placeAll(parent, list) {
+  for (const t of list) parent.appendChild(spriteEl(t.set, t.id, t.x, t.y, t.k, '', true).el);
+  return () => { for (const t of list) parent.appendChild(spriteEl(t.set, t.id, t.x, t.y, t.k, t.cls || '').el); };
+}
+
+function html(tag, cls, style, inner) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (style) el.setAttribute('style', style);
+  if (inner != null) el.innerHTML = inner;
+  return el;
+}
+
+function tag(name, init, sub, style) {
+  return html('div', 'tag', style, `<div class="av">${init}</div><div class="t"><b>${name}</b><small>${sub}</small></div>`);
+}
+
+function draw(E) {
+  const st = document.getElementById('stage'); st.textContent = '';
+  const e = (E * Math.PI) / 180, se = Math.sin(e), ce = Math.cos(e);
+  const topMM = Math.max((HV + TT * OPP) * se + TH * OPP * ce, (HV + TH * OPP) * se + TT * OPP * ce);
+  const botMM = (P + 1.5 + 3 * RP) * se;
+  const k = 300 / (topMM + botMM);
+  const ox = 430, oy = 2 + topMM * k;
+  const proj = (X, Y) => [ox + X * k, oy - Y * se * k];
+  // your own area: a band across the bottom for your hand and your melds
+  st.appendChild(html('div', '', 'position:absolute;left:0;right:0;top:305px;bottom:0;background:var(--felt-dark);border-top:1px solid var(--felt-line)'));
+  // table: shadows, then the centre panel, then the tiles
+  const items = scene().map((it) => { const [x, y] = proj(it.X, it.Y); return { set: `e${E}_${it.set}`, id: it.id, x, y, k: k * it.sc, cls: it.dim ? 'dim' : '' }; });
+  const tilesOnTable = placeAll(st, items);
+  const [px0, py0] = proj(-P + 3, P - 3), pw = (2 * P - 6) * k, ph = (2 * P - 6) * se * k;
+  const hidden = TT * ce * k; // the front river's tiles stand this high and hide the panel's lower edge
+  const panel = html('div', 'panel', `left:${px0}px;top:${py0}px;width:${pw}px;height:${ph}px`,
+    `<div class="c" style="top:15px;bottom:${hidden + 15}px"><div class="round">東一局</div><div class="small">残り22・0本場</div></div>`);
+  const sc = (txt, css) => panel.appendChild(html('div', 'score', css, txt));
+  sc('<span>東</span> 25,000', `left:${pw / 2 - 40}px;bottom:${hidden + 1}px`);
+  sc('<span>西</span> 25,000', `left:${pw / 2 - 40}px;top:2px;transform:rotate(180deg)`);
+  sc('<span>南</span> 25,000', `left:${pw - 47}px;top:${(ph - hidden) / 2 - 7}px;transform:rotate(-90deg)`);
+  sc('<span>北</span> 25,000', `left:${-33}px;top:${(ph - hidden) / 2 - 7}px;transform:rotate(90deg)`);
+  st.appendChild(panel);
+  tilesOnTable();
+  // dora indicator (UI, top left)
+  st.appendChild(html('div', 'label', 'left:12px;top:4px', 'ドラ表示'));
+  const dk = 1.1, dy = 22 + (TH / 2 * se + TT * ce) * dk;
+  const dora = [{ set: `e${E}_up0`, id: 'N', x: 12 + (TW / 2) * dk, y: dy, k: dk }];
+  for (let i = 1; i < 5; i++) dora.push({ set: `e${E}_down0`, id: 'back', x: 12 + (TW / 2 + i * CP) * dk, y: dy, k: dk });
+  placeAll(st, dora)();
+  // name tags
+  st.appendChild(tag('ゆき', 'ゆ', '対面・<span class="wind">西</span>', `left:8px;top:${dy + TH / 2 * se * dk + 10}px`));
+  st.appendChild(tag('まさ', 'ま', '上家・<span class="wind">北</span>', 'left:8px;top:170px'));
+  st.appendChild(tag('たろう', 'た', '下家・<span class="wind">南</span>', 'right:8px;top:150px'));
+  st.appendChild(tag('あなた', 'あ', '<span class="wind">東</span>・親', 'left:8px;top:326px'));
+  // verify badge + menu
+  st.appendChild(html('button', 'ui-btn', 'right:56px;top:4px;height:40px;padding:0 12px;background:var(--felt-panel);color:var(--on-felt);border:1px solid #6b9a80;border-radius:20px;font-size:12px;font-weight:700',
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>検証OK'));
+  st.appendChild(html('button', 'ui-btn', 'right:6px;top:2px;width:44px;height:44px;background:transparent;border:0;color:var(--on-felt)',
+    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'));
+  st.lastChild.setAttribute('aria-label', 'メニュー');
+  // own hand from the left, own melds from the right edge; each call takes 3 tiles out of the hand
+  const hw = 40, hk = hw / TW, base = 385;
+  const mine = [], marks = [];
+  let hx = 116;
+  for (const id of MY_HAND) {
+    mine.push({ set: 'hand', id, x: hx + hw / 2, y: base, k: hk });
+    if (DORA.has(id)) marks.push(hx + hw / 2);
+    hx += hw * CP / TW;
+  }
+  const mk = 38 / TW;
+  const meldW = MY_MELDS.reduce((acc, m) => acc + m.reduce((x, [, sw]) => x + ((sw ? TH : TW) + GAP) * mk, 0) + 6, 0) - 6 - GAP * mk;
+  let mx = 836 - meldW;
+  for (const m of MY_MELDS) {
+    for (const [id, sw] of m) {
+      const w = sw ? TH : TW, d = sw ? TW : TH;
+      mine.push({ set: `e${E}_${sw ? 'up90' : 'up0'}`, id, x: mx + (w / 2) * mk, y: base - (d / 2) * se * mk, k: mk });
+      mx += (w + GAP) * mk;
+    }
+    mx += 6;
+  }
+  placeAll(st, mine)();
+  const handTop = base - (TH * Math.cos(24 * Math.PI / 180) + TT / 2 * Math.sin(24 * Math.PI / 180)) * hk;
+  for (const x of marks) st.appendChild(html('div', 'diamond', `left:${x - 7}px;top:${handTop - 15}px`));
+  // call buttons
+  st.appendChild(html('div', 'label', 'left:654px;top:222px;width:184px;text-align:center;line-height:1.4', '上家の九索をポンできます<br>残り 5+20秒'));
+  st.appendChild(html('button', 'ui-btn', 'left:654px;top:256px;width:88px;height:44px;background:var(--tile-face);color:var(--tile-ink);border:2px solid var(--tile-ink);border-radius:10px;font-size:17px;font-weight:700', 'ポン'));
+  st.appendChild(html('button', 'ui-btn', 'left:750px;top:256px;width:88px;height:44px;background:var(--felt-panel);color:var(--on-felt);border:1px solid var(--on-felt-muted);border-radius:10px;font-size:15px', 'スキップ'));
+}
+
+const ORDER = ['1m', '2m', '3m', '4m', '5m', '0m', '6m', '7m', '8m', '9m', '1p', '2p', '3p', '4p', '5p', '0p', '6p', '7p', '8p', '9p',
+  '1s', '2s', '3s', '4s', '5s', '0s', '6s', '7s', '8s', '9s', 'E', 'S', 'W', 'N', 'P', 'F', 'C'];
+function gallery(E) {
+  const g = document.getElementById('gallery'); g.textContent = '';
+  const e = (E * Math.PI) / 180;
+  const addRow = (title, setName, wpx, rowH, baseFn) => {
+    g.appendChild(html('h3', '', '', title));
+    const row = html('div', 'row', `height:${rowH}px;width:${19 * (wpx + 6) + 20}px`);
+    const k = wpx / TW;
+    placeAll(row, ORDER.map((id, i) => ({ set: setName, id, x: 8 + (i % 19) * (wpx + 6) + wpx / 2, y: baseFn(Math.floor(i / 19), k), k })))();
+    g.appendChild(row);
+  };
+  addRow('手牌(自分から見た向き)', 'hand', 44, 2 * 74, (r) => 62 + r * 74);
+  const ly = (TH * Math.sin(e) + TT * Math.cos(e)) * (44 / TW);
+  addRow('河に置いた牌(卓の傾き ' + E + '°)', `e${E}_up0`, 44, 2 * (ly + 16), (r, k) => (TH / 2 * Math.sin(e) + TT * Math.cos(e)) * k + 4 + r * (ly + 16));
+}
+
+let ANGLE = 45;
+function fit() {
+  const wrap = document.getElementById('wrap'), st = document.getElementById('stage');
+  const f = Math.min(1, wrap.clientWidth / 844);
+  st.style.transform = `scale(${f})`; wrap.style.height = 390 * f + 'px';
+}
+function setAngle(a) {
+  ANGLE = a;
+  document.getElementById('a45').setAttribute('aria-pressed', String(a === 45));
+  document.getElementById('a60').setAttribute('aria-pressed', String(a === 60));
+  draw(a); gallery(a);
+}
+document.getElementById('a45').addEventListener('click', () => setAngle(45));
+document.getElementById('a60').addEventListener('click', () => setAngle(60));
+addEventListener('resize', fit);
+setAngle(45); fit();
+</script>

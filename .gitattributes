@@ -1,0 +1,7 @@
+# 改行は LF に固定する(Windows で取ってきても、同じコードから同じファイルができるように。設計書「配っているコードを確かめる」)
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.mp3 binary
+*.wav binary
+*.blend binary

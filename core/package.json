@@ -1,0 +1,19 @@
+{
+  "name": "@fairly-tiles/core",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "description": "Rules, mental-poker crypto and verification. No UI, no network.",
+  "exports": {
+    "./crypto": "./src/crypto.js",
+    "./hand": "./src/hand.js",
+    "./rules": "./src/rules/index.js",
+    "./game": "./src/game/index.js",
+    "./online": "./src/online/index.js"
+  },
+  "dependencies": {
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0"
+  }
+}

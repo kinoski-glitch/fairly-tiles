@@ -1,0 +1,34 @@
+{
+  "_note": "選べる声(VOICEVOX のスタイルID)と、既定の割り当て(自分・下家・対面・上家)、ナレーションの声。一覧は python3 tools/voice/gen_voice.py --list。speed・pitch・intonation・volume で調整できる。声を足すときは、そのキャラクターの公式の利用規約を確認してから voices に足す",
+  "voices": [
+    {
+      "style": 3,
+      "_name": "ずんだもん(ノーマル)"
+    },
+    {
+      "style": 8,
+      "_name": "春日部つむぎ(ノーマル)"
+    },
+    {
+      "style": 11,
+      "_name": "玄野武宏(ノーマル)",
+      "credit": "VOICEVOX:玄野武宏(CV:ガロ)"
+    },
+    {
+      "style": 2,
+      "_name": "四国めたん(ノーマル)"
+    }
+  ],
+  "defaults": [
+    3,
+    8,
+    11,
+    2
+  ],
+  "narrator": {
+    "style": 2,
+    "_name": "四国めたん(ノーマル)",
+    "speed": 1.0,
+    "intonation": 1.0
+  }
+}

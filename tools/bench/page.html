@@ -1,0 +1,135 @@
+<title>暗号シャッフル実測</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Yuji+Syuku&display=swap">
+<style>
+/* layout: one narrow column of three working panels, measured values beside reference values */
+:root {
+  --bg: #eef2ee; --surface: #ffffff; --ink: #1d2823; --muted: #56675e; --line: #d3dcd5;
+  --felt: #2f5d46; --felt-ink: #ffffff; --chip: #e3ebe5; --warn: #9a3a1c; --warn-bg: #fbeee8;
+  --f-display: 'Yuji Syuku', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  --f-body: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', system-ui, sans-serif;
+  --f-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111814; --surface: #19231e; --ink: #e4ede7; --muted: #9db0a5; --line: #2b3a32;
+  --felt: #7cc39c; --felt-ink: #0f1a14; --chip: #22322a; --warn: #f0a184; --warn-bg: #2e1f19; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111814; --surface: #19231e; --ink: #e4ede7; --muted: #9db0a5; --line: #2b3a32;
+  --felt: #7cc39c; --felt-ink: #0f1a14; --chip: #22322a; --warn: #f0a184; --warn-bg: #2e1f19; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 680px; margin: 0 auto; padding-block: 28px 48px; display: grid; gap: 20px; }
+header { display: grid; gap: 6px; }
+h1 { font-family: var(--f-display); font-weight: 400; font-size: 30px; line-height: 1.3; margin: 0; text-wrap: balance; }
+.lead { margin: 0; color: var(--muted); max-width: 36em; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+h2 { font-size: 17px; font-weight: 700; margin: 0; display: flex; align-items: baseline; gap: 10px; text-wrap: balance; }
+h2 .tag { font-size: 12px; font-weight: 500; letter-spacing: .04em; color: var(--muted); }
+p { margin: 0; }
+.muted { color: var(--muted); }
+button { font: inherit; font-weight: 700; min-height: 44px; padding: 0 18px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--felt); background: var(--felt); color: var(--felt-ink); }
+button.ghost { background: transparent; color: var(--felt); }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--felt); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; list-style: none; font-size: 12px; }
+.steps li { padding: 2px 10px; border-radius: 999px; background: var(--chip); color: var(--muted); border: 1px solid transparent; }
+.steps li.done { color: var(--ink); }
+.steps li.done::before { content: '✓ '; }
+.steps li.now { color: var(--ink); border-color: var(--felt); font-weight: 700; }
+.steps li.now::before { content: '● '; color: var(--felt); }
+#step { font-size: 13px; color: var(--muted); min-height: 1.7em; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+thead th { border-top: 0; font-size: 12px; color: var(--muted); font-weight: 500; letter-spacing: .04em; padding-top: 0; }
+th[scope="row"] { font-weight: 400; }
+.name { display: block; font-weight: 700; font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
+.note { display: block; font-size: 12px; color: var(--muted); line-height: 1.5; }
+td.num { text-align: right; white-space: nowrap; font-weight: 700; width: 4.8em; padding-left: 4px; }
+td.ref { color: var(--muted); font-weight: 400; }
+td.empty { color: var(--muted); font-weight: 400; }
+.est { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.est > div { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 4px; min-width: 0; }
+.est h3 { font-size: 13px; margin: 0 0 4px; color: var(--muted); font-weight: 500; letter-spacing: .04em; }
+.est-line { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.est-line b { white-space: nowrap; }
+.est-line.sub { font-size: 13px; color: var(--muted); }
+ol.howto { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; }
+#bg-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+#bg-log li { padding: 10px 12px; border-radius: 8px; background: var(--chip); font-variant-numeric: tabular-nums; }
+#bg-log li.warn { background: var(--warn-bg); }
+.chip { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--warn); border: 1px solid var(--warn); }
+.ev { display: block; font-size: 12px; color: var(--muted); }
+.kv { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.kv b { font-weight: 700; }
+textarea { width: 100%; box-sizing: border-box; min-height: 190px; font-family: var(--f-mono); font-size: 12px; line-height: 1.6;
+  color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; resize: vertical; }
+footer { font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header>
+    <h1>暗号シャッフル実測</h1>
+    <p class="lead">4人で山を混ぜる暗号の計算を、この端末だけで1局分まるごと試して時間を測ります。計算はすべて端末の中で行い、どこにも送信しません。SafariかChromeで開くのがおすすめです。</p>
+  </header>
+
+  <section aria-labelledby="h-calc">
+    <h2 id="h-calc">計算時間 <span class="tag">1局分・136枚・4人</span></h2>
+    <p class="muted">慣らしの1回と計測の1回、あわせて2局分を計算します。20秒ほどかかり、その間は画面が少し重くなります。</p>
+    <div class="row"><button id="run" type="button">計測を始める</button></div>
+    <ul class="steps" id="steps" aria-label="進み具合">
+      <li>鍵</li><li>1人目</li><li>2人目</li><li>3人目</li><li>4人目</li><li>配牌</li><li>ツモ</li><li>局後の検証</li>
+    </ul>
+    <p id="step" role="status" aria-live="polite">まだ計測していません</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">項目</th><th scope="col" style="text-align:right">この端末</th><th scope="col" style="text-align:right">参考</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="est">
+      <div><h3>局の開始まで・この端末</h3><div id="est-me"></div></div>
+      <div><h3>局の開始まで・参考</h3><div id="est-ref"></div></div>
+    </div>
+    <p class="muted" style="font-size:13px">参考は、開発用のクラウドサーバー(1コア)で同じ計算をした値です。局の開始までは、4人が順にシャッフルし、最後の人の証明を確かめてから配牌するまでの合計です。</p>
+  </section>
+
+  <section aria-labelledby="h-bg">
+    <h2 id="h-bg">画面を離れたときの動き</h2>
+    <p class="muted">対局は全員の応答を待つので、画面ロックやアプリの切り替えで計算が止まると、切断の判定(10〜20秒)にかかります。どのくらい止まるかを記録します。</p>
+    <ol class="howto">
+      <li>「記録を始める」を押す</li>
+      <li>画面をロックし、30秒ほど待ってから戻る</li>
+      <li>ほかのアプリに切り替え、30秒ほど待ってから戻る</li>
+    </ol>
+    <div class="row">
+      <button id="bg-start" type="button">記録を始める</button>
+      <button id="bg-clear" type="button" class="ghost">記録を消す</button>
+    </div>
+    <p id="bg-status" class="muted" role="status" aria-live="polite"></p>
+    <ul id="bg-log"></ul>
+    <div class="kv"><span>画面を消さない機能(Wake Lock)</span><b id="wake-status">未確認</b></div>
+    <div class="row"><button id="wake" type="button" class="ghost">Wake Lockを試す</button></div>
+    <p class="muted" style="font-size:13px">押したあと画面に触れずに置いておき、いつもの時間で画面が暗くならなければ効いています。</p>
+  </section>
+
+  <section aria-labelledby="h-sum">
+    <h2 id="h-sum">結果をまとめる</h2>
+    <p class="muted">計測と記録が終わったら、この文をコピーしてチャットに貼ってください。</p>
+    <label for="summary" class="muted" style="font-size:12px">結果の文</label>
+    <textarea id="summary" readonly></textarea>
+    <div class="row"><button id="copy" type="button">結果をコピー</button><span id="copy-status" class="muted" role="status" aria-live="polite"></span></div>
+  </section>
+
+  <footer>
+    <p>前提:4人とも同じ速さの端末として計算しています。サーバーの中継は1回0.1秒と仮定し、局の開始までに5回の中継があるとしています。</p>
+    <p>暗号:ristretto255上のElGamal再暗号化シャッフル、Terelius–Wikström型のシャッフル証明、持ち分にはChaum–Pedersen証明。ライブラリはnoble-curves 2.4.0。</p>
+  </footer>
+</main>
+
+<script>window.__REF__ = /*REF*/null;</script>
+<script>/*BUNDLE*/</script>

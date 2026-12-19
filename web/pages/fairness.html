@@ -1,0 +1,135 @@
+<!-- title: 公平性のしくみ -->
+<!-- description: 運営すら信用しなくていいオンライン麻雀。誰も山を見られず、局のあとに誰でも検証できるしくみ -->
+<h1>公平性のしくみ</h1>
+<p class="lead">ふつうのオンライン麻雀では、山はサーバーが作ります。運営がその気になれば、山を見ることも、並びを変えることもできます。遊ぶ人は「運営はそんなことをしない」と信じるしかありません。fairly-tiles は、<strong>運営(このサイトを作った人)すら信用しなくていい</strong>ように作っています。</p>
+
+<h2>山は、卓の全員の端末が順番に混ぜて作る</h2>
+<p>山は、サーバーではなく、卓についた全員のスマホやパソコン(端末)が作ります。1つの局ごとに、次の順で作ります。</p>
+<ol>
+  <li>136枚(三人打ちは108枚)の牌を用意します。この時点では並びは決まっています。</li>
+  <li>1人目の端末が、山全体に<strong>自分だけの錠(暗号)</strong>をかけて、誰にも見せずに並べ替えます。</li>
+  <li>2人目、3人目、4人目も、前の人から受け取った山に自分の錠をかけて、並べ替えます。</li>
+  <li>できあがった山には全員の錠がかかっていて、<strong>最後の並びは誰も知りません</strong>。</li>
+</ol>
+<figure>
+  <svg viewBox="0 0 360 300" role="img" aria-labelledby="f1t">
+    <title id="f1t">4人が順番に錠をかけて混ぜ、全員の錠がかかった山ができる図</title>
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <rect class="d-box" x="60" y="6" width="240" height="36" rx="6"/><text class="d-text" x="180" y="29" text-anchor="middle">牌 136枚(並びは決まっている)</text>
+    <path class="d-arrow" d="M180 42 V60" marker-end="url(#ah)"/>
+    <rect class="d-box" x="40" y="62" width="280" height="34" rx="6"/><text class="d-text" x="180" y="84" text-anchor="middle">1人目: 錠A をかけて混ぜる</text>
+    <path class="d-arrow" d="M180 96 V112" marker-end="url(#ah)"/>
+    <rect class="d-box" x="40" y="114" width="280" height="34" rx="6"/><text class="d-text" x="180" y="136" text-anchor="middle">2人目: 錠B をかけて混ぜる</text>
+    <path class="d-arrow" d="M180 148 V164" marker-end="url(#ah)"/>
+    <rect class="d-box" x="40" y="166" width="280" height="34" rx="6"/><text class="d-text" x="180" y="188" text-anchor="middle">3人目・4人目も同じように(錠C・錠D)</text>
+    <path class="d-arrow" d="M180 200 V216" marker-end="url(#ah)"/>
+    <rect class="d-box" x="30" y="218" width="300" height="74" rx="6"/>
+    <text class="d-text" x="180" y="240" text-anchor="middle">できあがった山(並びは誰も知らない)</text>
+    <g transform="translate(96 252)">
+      <rect class="d-key" x="0" y="0" width="34" height="26" rx="4"/><text class="d-lock" x="17" y="18" text-anchor="middle">錠A</text>
+      <rect class="d-key" x="44" y="0" width="34" height="26" rx="4"/><text class="d-lock" x="61" y="18" text-anchor="middle">錠B</text>
+      <rect class="d-key" x="88" y="0" width="34" height="26" rx="4"/><text class="d-lock" x="105" y="18" text-anchor="middle">錠C</text>
+      <rect class="d-key" x="132" y="0" width="34" height="26" rx="4"/><text class="d-lock" x="149" y="18" text-anchor="middle">錠D</text>
+    </g>
+  </svg>
+  <figcaption>図1 山の作り方。牌は全員の錠がかかったまま、場所(山の何番目か)だけで扱われます</figcaption>
+</figure>
+<p>大事なのは、<strong>4人のうち1人でも正直に混ぜれば、並びは偏らない</strong>ことです。ほかの3人が手を組んで、わざと決まった並びにしようとしても、正直な1人の並べ替えで分からなくなります。並べ替えには、端末の暗号用の乱数(OS が用意する、予測できない乱数)だけを使います。</p>
+<p>また、並べ替えるたびに「牌を抜いたり、すり替えたりせずに、正しく並べ替えた」という<strong>数学的な証明</strong>を付けます。ほかの全員の端末がその場で証明を確かめるので、ズルをした並べ替えは局が始まる前に見つかります。この証明は、並びそのものは何も明かしません(ゼロ知識証明と呼ばれるものです)。</p>
+
+<h2>ツモった牌は、本人にしか開けられない</h2>
+<p>山の牌を開けるには、かかっている全員の錠を外す必要があります。ツモるときは、次のようにします。</p>
+<ol>
+  <li>ツモる人が決まったら、<strong>ほかの人たちが、その牌から自分の錠だけを外すための「かけら」</strong>を送ります。</li>
+  <li>残るのはツモる人の錠だけです。それを外せるのは本人の鍵だけなので、<strong>中身を見られるのは本人だけ</strong>です。</li>
+  <li>切った牌、鳴いた牌、和了った手は、本人も錠を外して全員に見せます。</li>
+</ol>
+<figure>
+  <svg viewBox="0 0 360 230" role="img" aria-labelledby="f2t">
+    <title id="f2t">ほかの3人が錠を外すかけらを送り、ツモる人だけが最後の錠を外して牌を見られる図</title>
+    <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <text class="d-text" x="180" y="18" text-anchor="middle">Aさんがツモる牌(山の何番目か、だけが分かっている)</text>
+    <g transform="translate(96 28)">
+      <rect class="d-key" x="0" y="0" width="34" height="26" rx="4"/><text class="d-lock" x="17" y="18" text-anchor="middle">錠A</text>
+      <rect class="d-open" x="44" y="0" width="34" height="26" rx="4"/><text class="d-text" x="61" y="18" text-anchor="middle">B</text>
+      <rect class="d-open" x="88" y="0" width="34" height="26" rx="4"/><text class="d-text" x="105" y="18" text-anchor="middle">C</text>
+      <rect class="d-open" x="132" y="0" width="34" height="26" rx="4"/><text class="d-text" x="149" y="18" text-anchor="middle">D</text>
+    </g>
+    <text class="d-small" x="180" y="74" text-anchor="middle">B・C・D さんが、自分の錠を外すかけらを送る(点線の枠は外れた錠)</text>
+    <path class="d-arrow" d="M180 82 V104" marker-end="url(#ah2)"/>
+    <rect class="d-box" x="40" y="106" width="280" height="34" rx="6"/><text class="d-text" x="180" y="128" text-anchor="middle">残りは錠A だけ。外せるのは A さんの鍵だけ</text>
+    <path class="d-arrow" d="M180 140 V160" marker-end="url(#ah2)"/>
+    <rect class="d-open" x="90" y="162" width="180" height="34" rx="6"/><text class="d-text" x="180" y="184" text-anchor="middle">A さんだけが中身を見る</text>
+    <text class="d-small" x="180" y="220" text-anchor="middle">B・C・D さんにも、サーバーにも、中身は分からない</text>
+  </svg>
+  <figcaption>図2 ツモ。ほかの人が送るかけらにも、正しく作ったことの小さな証明を付けます</figcaption>
+</figure>
+<p>他人の手牌を覗くには全員の鍵が必要なので、<strong>3人が手を組んでも、運営でも、あなたの手牌は見えません</strong>。</p>
+
+<h2>局のあとに、誰でも全部を確かめられる</h2>
+<p>局が終わると、全員の端末が<strong>その局の鍵を公開</strong>します(局ごとの使い捨ての鍵なので、公開しても次の局には影響しません)。すると山全体が開けられるので、全員の端末が自動で次のことを確かめます。</p>
+<ul>
+  <li>山が、牌がそろった正しい並べ替えになっていること</li>
+  <li>局の途中に開けた牌が、山の中身と一致していること</li>
+  <li>全員の操作(打牌・鳴き・リーチ・和了など)を最初からなぞり直して、すべてルールどおりで、点数の結果も一致すること</li>
+</ul>
+<figure>
+  <svg viewBox="0 0 360 210" role="img" aria-labelledby="f3t">
+    <title id="f3t">局後に全員が鍵を公開し、山を開けて、記録された操作をなぞり直して検証する図</title>
+    <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+    <rect class="d-box" x="40" y="6" width="280" height="34" rx="6"/><text class="d-text" x="180" y="28" text-anchor="middle">局が終わる → 全員がこの局の鍵を公開</text>
+    <path class="d-arrow" d="M180 40 V58" marker-end="url(#ah3)"/>
+    <rect class="d-box" x="40" y="60" width="280" height="34" rx="6"/><text class="d-text" x="180" y="82" text-anchor="middle">山全体が開く(136枚の並びが分かる)</text>
+    <path class="d-arrow" d="M180 94 V112" marker-end="url(#ah3)"/>
+    <rect class="d-box" x="40" y="114" width="280" height="34" rx="6"/><text class="d-text" x="180" y="136" text-anchor="middle">記録された全員の操作を、最初からなぞり直す</text>
+    <path class="d-arrow" d="M180 148 V166" marker-end="url(#ah3)"/>
+    <rect class="d-open" x="90" y="168" width="180" height="34" rx="6"/><text class="d-text" x="180" y="190" text-anchor="middle">検証OK(画面の右上に出る)</text>
+  </svg>
+  <figcaption>図3 局後の検証。ルール違反があれば「検証NG」と、誰の何の違反かを表示します</figcaption>
+</figure>
+<p>この確かめは、<strong>対局に参加していない人でもできます</strong>。部屋のやり取りはすべて記録(ログ)に残るので、招待リンクさえあれば、<a href="/verify">検証のページ</a>で、その部屋の全対局を自分のブラウザの中で検証し直せます。鍵は要りません。</p>
+
+<h2>サーバー(運営)にできること・できないこと</h2>
+<p>サーバーの仕事は、端末どうしのやり取りを中継して、順番を付けて記録することだけです。鍵は持ちません。</p>
+<div class="cando">
+  <section>
+    <h3>できないこと</h3>
+    <ul>
+      <li>山の並びを見る・変える</li>
+      <li>誰かの手牌を見る</li>
+      <li>誰かになりすまして打つ(やり取りには全部、本人の端末の署名が付いています)</li>
+      <li>人によって違う記録を見せる(各端末は、それまでの記録の「要約」を付けて送るので、食い違えば全員に分かります)</li>
+    </ul>
+  </section>
+  <section>
+    <h3>できること</h3>
+    <ul>
+      <li>やり取りを止めて、対局を止めること</li>
+      <li>ランダム戦で、誰と誰を同じ卓にするか決めること(決めた内容は記録の最初に残ります)</li>
+      <li>やり取りがいつ届いたか(時刻)を知ること</li>
+    </ul>
+  </section>
+</div>
+
+<h2>配っているプログラムも確かめられる</h2>
+<p>ここまでの話は、あなたの端末で動くプログラムが、説明どおりに作られていることが前提です。もしサーバーが、手牌をこっそり送り出すような細工をしたプログラムを配ったら、このしくみは意味がなくなります。</p>
+<p>そこで、プログラムの<a href="https://github.com/kinoski-glitch/fairly-tiles">ソースコード</a>をすべて公開しています。同じソースコードからは、いつ誰が作っても1バイトも違わないファイルができるように作ってあります。サーバーが配っているファイルと、ソースコードから自分で作ったファイルを比べれば、細工がないことを確かめられます。本番がどの版のソースコードから作られたかは <a href="/version.txt">/version.txt</a> に書いてあり、比べる道具もソースコードに入っています(README の「配っているコードを確かめる」)。</p>
+<p class="note">確かめられるのは、確かめた人に届いたファイルだけです。サーバーが特定の人にだけ違うファイルを配ると、その人自身が確かめない限り分かりません。声の音声は、キャラクターの規約で再配布できないので、ソースコードに入っていません(音声はプログラムではないので、公平さには関わりません)。</p>
+
+<h2>このしくみでも防げないこと</h2>
+<p>正直に書いておきます。次のことは、このしくみでは防げません(どのオンライン麻雀でも同じです)。</p>
+<ul>
+  <li><strong>通し</strong>:同じ卓の人どうしが、電話などで手牌を教え合うこと。ランダム戦では、最近同じ卓だった人どうしを組みにくくしていますが、完全には防げません。利用規約で禁止しています。</li>
+  <li><strong>打牌の手助け</strong>:改造した画面で、AI に何を切るか教えてもらうこと。ただし、AI にも他人の手牌や山は見えないので、山の公平さには関わりません。</li>
+  <li><strong>端末そのものが乗っ取られた場合</strong>:あなたの端末にウイルスなどが入っていれば、あなたの手牌は見られてしまいます。</li>
+</ul>
+<p class="note">CPU 入りの卓では、CPU は部屋を作った人の端末の中で動くので、部屋を作った人は CPU の手牌を覗けます。CPU 入りの卓は画面にそう表示します。ランダム戦は CPU で埋めません。</p>
+
+<h2>くわしい人向け</h2>
+<ul class="note">
+  <li>しくみの名前:メンタルポーカー(箱と南京錠の方式)</li>
+  <li>暗号:ristretto255(楕円曲線)の上の ElGamal 暗号。並べ替えの証明、錠を外すかけらの証明(Chaum–Pedersen)、鍵を持っていることの証明を付けます</li>
+  <li>本人確認:端末ごとの ECDSA P-256 の鍵(ブラウザの「取り出せない鍵」で保存)。記録は SHA-256 のハッシュの連鎖でつなぎます</li>
+  <li>暗号の部品:noble-curves(MIT ライセンス)。乱数は <code>crypto.getRandomValues</code> だけを使います</li>
+  <li><a href="https://github.com/kinoski-glitch/fairly-tiles">ソースコード</a>(AGPL-3.0)と<a href="https://github.com/kinoski-glitch/fairly-tiles/blob/main/docs/protocol.md">通信仕様</a>を公開しています。部屋のログから全局を検証する道具(<code>tools/audit/verify.mjs</code>)も入っています</li>
+</ul>
