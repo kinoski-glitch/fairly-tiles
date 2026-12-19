@@ -2,7 +2,8 @@
 #   main に入ったら本番(fairly-tiles)、stage で始まるブランチは試験用(fairly-tiles-dev)
 # Cloudflare の API トークンとアカウント ID は、GitHub の Secrets(CLOUDFLARE_API_TOKEN・CLOUDFLARE_ACCOUNT_ID)に登録する。
 # 登録するまでは、テストだけ流して公開は飛ばす。使う actions は版をコミットの番号で固定する。
-# 声の音声は非公開のリポジトリ(<持ち主>/fairly-tiles-voice)にあり、読み取り専用のデプロイキー(Secrets の VOICE_DEPLOY_KEY)で取ってくる。
+# 声の音声は非公開のリポジトリ(<持ち主>/fairly-tiles-voice)にあり、読み取り専用のデプロイキー(Secrets の VOICE_DEPLOY_KEY)
+# または読み取り専用のトークン(Secrets の VOICE_TOKEN。スマホのブラウザだけで作れる)で取ってくる。
 # 本番(main)は、声の音声がそろわないと公開しない。試験用は声なしでも公開する(設計書「声の置き場所」)。
 # 本番を作ったコミットの番号を /version.txt に書く(設計書「配っているコードを確かめる」)。
 name: テストと公開
@@ -21,6 +22,7 @@ jobs:
     env:
       HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
       HAS_VOICE_KEY: ${{ secrets.VOICE_DEPLOY_KEY != '' }}
+      HAS_VOICE_TOKEN: ${{ secrets.VOICE_TOKEN != '' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -33,6 +35,14 @@ jobs:
         with:
           repository: ${{ github.repository_owner }}/fairly-tiles-voice
           ssh-key: ${{ secrets.VOICE_DEPLOY_KEY }}
+          path: voice-audio
+          persist-credentials: false
+      - name: 声の音声を取ってくる(トークン)
+        if: env.HAS_VOICE_KEY != 'true' && env.HAS_VOICE_TOKEN == 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: ${{ github.repository_owner }}/fairly-tiles-voice
+          token: ${{ secrets.VOICE_TOKEN }}
           path: voice-audio
           persist-credentials: false
       - run: npm ci
@@ -49,7 +59,7 @@ jobs:
         run: |
           n=$(node -e "const m=require('./assets/voice/voices.json'); console.log(Object.keys(m.packs||{}).length + (m.narrator ? 1 : 0))")
           have=$(ls web/dist/site/voices | wc -l)
-          if [ "$have" != "$n" ]; then echo "声のまとまりが $have 個しかない($n 個のはず)。Secrets の VOICE_DEPLOY_KEY を確かめる(docs/deploy.md)"; exit 1; fi
+          if [ "$have" != "$n" ]; then echo "声のまとまりが $have 個しかない($n 個のはず)。Secrets の VOICE_DEPLOY_KEY か VOICE_TOKEN を確かめる(docs/deploy.md)"; exit 1; fi
       - name: 公開
         if: env.HAS_TOKEN == 'true'
         env:

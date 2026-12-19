@@ -26,7 +26,20 @@ GitHub に、Cloudflare に公開してよいという鍵(API トークン)と�
 
 ## 声の音声を読む鍵
 
-声の音声(mp3)は、非公開のリポジトリ `fairly-tiles-voice` に置いている(設計書「声の置き場所」)。公開の作業がそこから音声を取ってこられるように、読み取り専用の鍵(デプロイキー)を1組作って登録する。本番(main)は、声の音声がそろわないと公開しない。試験用は声なしでも公開する。
+声の音声(mp3)は、非公開のリポジトリ `fairly-tiles-voice` に置いている(設計書「声の置き場所」)。公開の作業がそこから音声を取ってこられるように、読み取り専用の鍵を登録する。やり方は2つあり、どちらか1つでよい(両方あるときはデプロイキーを使う)。本番(main)は、声の音声がそろわないと公開しない。試験用は声なしでも公開する。
+
+### やり方A: 読み取り専用のトークン(スマホのブラウザだけでできる)
+
+1. **トークンを作る**: https://github.com/settings/personal-access-tokens/new を開く(右上のアイコン → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token と同じ)
+   - Token name は「fairly-tiles voice」など
+   - Expiration(有効期限)は長め(1年など)。期限が切れると本番の公開が「声のまとまりが足りない」で止まるので、そのときは作り直して登録し直す
+   - Repository access は「Only select repositories」で `fairly-tiles-voice` だけを選ぶ
+   - Permissions の Repository permissions で「Contents」を「Read-only」にする(Metadata の Read-only は自動で付く)
+   - 「Generate token」を押し、表示されたトークンをコピーする(この画面を閉じると二度と見られない)
+2. **登録する**: GitHub の `fairly-tiles` →「Settings」→「Secrets and variables」→「Actions」→「New repository secret」
+   - 名前 `VOICE_TOKEN`、値はコピーしたトークン
+
+### やり方B: デプロイキー(PC で作る。期限がない)
 
 1. **鍵を作る**(作者の PC の PowerShell。どのフォルダでもよい)
 
