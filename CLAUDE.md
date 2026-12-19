@@ -43,9 +43,9 @@
 | 場所 | 中身 |
 | --- | --- |
 | `core/` | 裏側の部品。暗号(`src/crypto.js`)、1局の通しシミュレーション(`src/hand.js`)、ルール処理(`src/rules/`: 和了判定・待ち・向聴数・役・符・点数)、対局の進行(`src/game/`: 牌山・選べる操作・1局・半荘・通信路・CPU) |
-| `core/src/online/` | 段階3のオンライン対戦: 端末の秘密と署名(`device.js`)、ログ(`log.js`)、暗号の山(`deck.js`)、場決め(`seating.js`)、部屋の出来事(入室・開始・結果)と部屋の成績表・部屋の対局の進め方(`roomstate.js`)、受け取り口と局の打ち切り(`mailbox.js`)、各端末で動かす進行役・切断と代走・局後の検証(`table.js`)、ログの受け取りと対局ごとの区切り(`session.js`)、WebSocket(`socket.js`)、部屋のルールの受け付け(`rules.js`)、ログだけからの検証(`verify.js`)、名前の決まり(`names.js`)、ランダム戦の待合室の決まりとつなぎ方(`lobby.js`) |
+| `core/src/online/` | 段階3のオンライン対戦: 端末の秘密と署名(`device.js`)、ログ(`log.js`)、暗号の山(`deck.js`)、場決め(`seating.js`)、部屋の出来事(入室・開始・結果)と部屋の成績表・部屋の対局の進め方(`roomstate.js`)、受け取り口と局の打ち切り(`mailbox.js`)、各端末で動かす進行役・切断と代走・局後の検証(`table.js`)、ログの受け取りと対局ごとの区切り(`session.js`)、WebSocket(`socket.js`)、部屋のルールの受け付け(`rules.js`)、ログだけからの検証(`verify.js`)、牌譜の k 手目の卓と山(`replay.js`)、名前の決まり(`names.js`)、ランダム戦の待合室の決まりとつなぎ方(`lobby.js`) |
 | `server/` | サーバー(Cloudflare Workers + Durable Object)。中継と記録だけ。`src/room.js` 部屋(手元のテストでも動く)、`src/accounts.js` パスキーでのログインとランダム戦の戦績、`src/lobby.js` ランダム戦の待合室、`src/records.js` ランダム戦の結果のまとめ、`src/words.js` 名前の禁止語、`src/worker.js` Cloudflare の入り口 |
-| `web/` | 練習卓(人1人と CPU 3人)とオンラインの部屋の画面。`npm run web:build` で `web/dist/play.html`(claude.ai の試作)と `web/dist/site/`(サーバーから配るページ)にまとめる。`#auto` を付けて開くと自分の席も CPU が打つ(通しの確認用) |
+| `web/` | 練習卓(人1人と CPU 3人)とオンラインの部屋の画面。`npm run web:build` で `web/dist/play.html`(claude.ai の試作)と `web/dist/site/`(サーバーから配るページ)にまとめる。`#auto` を付けて開くと自分の席も CPU が打つ(通しの確認用)。`/?replay=<部屋の番号>&m=<対局>&r=<局>` で牌譜の再生(`src/replay.js`) |
 | `tools/audit/` | 部屋のログだけから対局をまるごと検証する道具(`verify.mjs`。招待リンクか保存したログを渡す)、配っているファイルが手元で作ったものと同じかを確かめる道具(`check-site.mjs`) |
 | `tools/bench/` | スマホで暗号の速さと、画面を離れたときの動きを測るページ |
 | `tools/tiles/` | 牌の画像を作る道具。SVG の原画 → 面のテクスチャ → Blender で描き出し → アトラス |
@@ -91,11 +91,13 @@ python3 tools/tiles/export_atlas.py     # assets/tiles/atlas/ に書き出す
 
 `sprites.json` の見方: 牌の位置は卓の上の mm 座標で決め、平行投影(遠近なし)で画面に写す。画面 x = X·k、画面 y = −Y·sin(45°)·k(k は 1mm あたりの px)。各画像の `ax, ay` は「牌が卓に接する面の中心」が画像のどこに来るか。
 
-## 次にやること(段階6: コードの公開)
+## 次にやること(段階7: 牌譜の再生)
 
-設計は `docs/design.md`「段階6: コードの公開」。段階1〜5は main に入り、本番に公開した(段階5は2026年12月16日に PR #6〜#8)。
+設計は `docs/design.md`「段階7: 牌譜の再生」(2026年12月19日に作者が決定)。局後の検証のついでに牌譜を記録し、検証OKの局を1手ずつ再生する。ブランチ `stage7-replay` で作り、試験用の公開先で作者がスマホで見る。
 
-作者が決めたこと(2026年12月18日): コードは AGPL-3.0-or-later、牌の画像は CC BY-NC-ND 4.0、新しい公開リポジトリで開発を続ける(履歴は新しく始める)、準備ができたらすぐ公開する。声の音声(mp3)は公開リポジトリに入れず、非公開の `fairly-tiles-voice` に置く(`assets/voice/README.md`)。
+段階1〜6は main に入り、本番に公開した(段階6は2026年12月19日。公開リポジトリ `kinoski-glitch/fairly-tiles` に移った)。
+
+段階6で作者が決めたこと(2026年12月18日): コードは AGPL-3.0-or-later、牌の画像は CC BY-NC-ND 4.0、新しい公開リポジトリで開発を続ける(履歴は新しく始める)、準備ができたらすぐ公開する。声の音声(mp3)は公開リポジトリに入れず、非公開の `fairly-tiles-voice` に置く(`assets/voice/README.md`)。
 
 **公開リポジトリに入れないもの**: 声の音声、作者の個人のメールアドレス(コミットの記録を含む)、作者個人についての記述。古いリポジトリ(`fairly-tiles-archive`、非公開)の履歴やブランチを公開リポジトリに送らない。
 

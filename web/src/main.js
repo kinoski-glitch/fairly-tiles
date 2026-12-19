@@ -10,6 +10,7 @@ import { createOnline, roomFromHash, cleanName } from './online.js';
 import { createAccount } from './account.js';
 import { ICONS, iconEl, iconIndex } from './icons.js';
 import { randomInt } from '../../core/src/random.js';
+import { createReplay, replayFromUrl, replayUrl } from './replay.js';
 setVoices(VOICES);
 // サーバーから配るページ(オンラインの部屋が使える)か、claude.ai の試作ページ(練習卓だけ)か
 const SITE = typeof __SITE__ !== 'undefined' && __SITE__;
@@ -88,7 +89,10 @@ const TILE_TEXT = (id) => {
 };
 
 // ---- 状態 ----------------------------------------------------------------------
-const view = new TableView();
+// 描く卓の様子。牌譜の再生では、選んだ席の見え方に差し替える(replay.js)
+let view = new TableView();
+// 牌譜の再生で、相手の手牌を表にして見せるとき: 席ごとの { hand, drawn }(null の席は裏のまま)
+let openHands = null;
 const ui = {
   selectable: null, // 選べる自分の牌(Set)。null なら選べない
   dim: null, // 暗くする自分の牌(Set)
@@ -144,7 +148,10 @@ function meldTiles(m, s) {
 function opponentItems(seat, r) {
   const out = [];
   const a = TW * OPP, aside = TH * OPP;
-  const n = view.handCounts[seat], drawn = view.drawnOf[seat];
+  // 牌譜の再生で表にするときは、その人の見え方の手牌を、卓の上に倒した形でその人の向きに並べる
+  const open = openHands?.[seat] ?? null;
+  const shown = open ? [...open.hand, ...(open.drawn === null ? [] : [open.drawn])] : null;
+  const n = shown ? shown.length : view.handCounts[seat], drawn = shown ? open.drawn !== null : view.drawnOf[seat];
   const melds = view.melds[seat].map((m) => meldTiles(m, seat));
   const meldW = melds.reduce((sum, m) => sum + m.reduce((w, t) => w + (t.side ? aside : a), 0) + 4, 0);
   const flowers = [...view.flowers[seat], ...view.kita[seat]]; // 抜いた花牌と北(三人打ち)
@@ -159,7 +166,8 @@ function opponentItems(seat, r) {
   for (let i = 0; i < n; i++) {
     if (drawn && i === n - 1) u += 5;
     const [X, Y] = toTable(r, u + a / 2, v);
-    out.push(tableItem(STAND[r], 'back', X, Y, OPP));
+    if (shown) out.push(tableItem(UP[r], spriteName(shown[i]), X, Y, OPP, { dora: isDoraTile(shown[i]) }));
+    else out.push(tableItem(STAND[r], 'back', X, Y, OPP));
     u += a;
   }
   const plateU = -(handW + sideW) / 2 - 10;
@@ -649,9 +657,10 @@ function showOverlay(build) {
   });
 }
 
-function showResult(ev) {
+// voice: 役を声で読み上げるか(牌譜の再生では読まない)。next: 閉じるボタンの文字
+function showResult(ev, { voice = true, next = '次へ' } = {}) {
   // 和了した人の声で役を読み上げる(ダブロンは順に)
-  if (ev.type === 'agari') (async () => { for (const w of ev.wins) await speak(w.seat, readoutKeys(w)); })();
+  if (ev.type === 'agari' && voice) (async () => { for (const w of ev.wins) await speak(w.seat, readoutKeys(w)); })();
   return showOverlay((card, close) => {
     if (ev.type === 'agari') {
       for (const w of ev.wins) {
@@ -691,7 +700,7 @@ function showResult(ev) {
     card.append(deltaTable(ev));
     if (ev.chips?.some((c) => c !== 0)) card.append(el('div', 'チップ: ' + ev.chips.map((c, s) => (c ? `${NAMES[s]} ${c > 0 ? '+' : '−'}${Math.abs(c)}枚` : null)).filter(Boolean).join('、'), 'who'));
     const row = el('div', null, 'row');
-    const b = el('button', '次へ'); b.type = 'button'; b.addEventListener('click', close);
+    const b = el('button', next); b.type = 'button'; b.addEventListener('click', close);
     row.append(b); card.append(row);
   });
 }
@@ -792,6 +801,12 @@ function showFinal(ev) {
     const exit = el('button', '退出', 'sub'); exit.type = 'button';
     exit.addEventListener('click', () => { $('overlay').hidden = true; showTitle(); });
     row.append(rec, exit);
+    // 牌譜を見る: 新しいタブで開く(この画面の部屋はそのまま)
+    if (onlineMatch && replayLink) {
+      const rp = el('button', '牌譜を見る', 'sub'); rp.type = 'button';
+      rp.addEventListener('click', () => window.open(replayLink, '_blank', 'noopener'));
+      row.append(rp);
+    }
     if (onlineMatch) {
       // 続けて対局: 部屋の画面に戻り、部屋を作った人が次の対局を始める
       const back = el('button', '部屋に戻る'); back.type = 'button';
@@ -1130,6 +1145,7 @@ function attachHuman(client, no) {
 
 // #auto: 自分の席も CPU が打ち、結果もすぐ閉じる(画面の通し確認用)
 const AUTO = location.hash === '#auto';
+const REPLAY = SITE ? replayFromUrl() : null;
 function autoClient(client) {
   // 画面の受け取り口(view の更新と描画)を通してから CPU に渡す
   attachCpu({
@@ -1169,9 +1185,13 @@ function setupToggles() {
     b.addEventListener('click', () => { settings[key] = !settings[key]; store.set('ft.settings', settings); sync(); apply?.(); });
     sync(); box.append(b);
   };
-  make('noCall', '鳴かない');
-  make('sound', '音', () => setSoundEnabled(settings.sound));
-  setSoundEnabled(settings.sound);
+  // 牌譜の再生は静かにする(鳴かない・音の切り替えは出さない)
+  if (REPLAY) setSoundEnabled(false);
+  else {
+    make('noCall', '鳴かない');
+    make('sound', '音', () => setSoundEnabled(settings.sound));
+    setSoundEnabled(settings.sound);
+  }
   const fs = fullscreenButton('toggle');
   if (fs) box.append(fs);
 }
@@ -1204,6 +1224,7 @@ window.addEventListener('keydown', unlock, { capture: true });
 // ---- オンライン(サーバーから配るページだけ) ----
 const PRACTICE_BADGE = '練習卓(CPU戦・山の暗号は使っていません)';
 let onlineMatch = false, verifiedCount = 0, onlineBadge = '';
+let replayLink = null; // いまの対局の牌譜を見るアドレス(終局の画面の「牌譜を見る」)
 let proxyNote = '';
 function setBadge(text) { $('badge').textContent = text + proxyNote; }
 // 待っている相手などの知らせ(null で隠す)
@@ -1254,8 +1275,9 @@ const online = SITE ? createOnline({
   attachHuman: (client) => (store.get('ft.auto', false) ? autoClient(client) : attachHuman(client, matchNo)),
   getAuto: () => store.get('ft.auto', false) === true,
   setAuto: (on) => store.set('ft.auto', !!on),
-  beginOnline({ names, voices, icons = [], seat, cpu, rules, drawn }) {
+  beginOnline({ names, voices, icons = [], seat, cpu, rules, drawn, replay = null }) {
     SEAT_ICONS = names.map((_, s) => iconIndex(icons[s]));
+    replayLink = replay ? replayUrl(replay.room, replay.match) : null;
     matchNo++;
     onlineMatch = true; verifiedCount = 0;
     NAMES = names.map((n, s) => (s === seat ? `${n}(あなた)` : n));
@@ -1281,8 +1303,22 @@ const account = SITE ? createAccount({
 }) : null;
 if (SITE) window.addEventListener('hashchange', () => { const r = roomFromHash(); if (r) online.enter(r); });
 
+// 牌譜の再生(サーバーから配るページだけ。/?replay=<部屋の番号>&m=<対局>&r=<局>)
+const replay = REPLAY ? createReplay({
+  el, tileEl, showOverlay, showResult, setBadge,
+  stage, toggles: $('toggles'),
+  hideOverlay: () => { const ov = $('overlay'); ov.hidden = true; ov.replaceChildren(); },
+  overlayOpen: () => !$('overlay').hidden,
+  setTable({ view: v, names, icons, open }) {
+    view = v; NAMES = names.slice(); SEAT_ICONS = icons.map((x) => iconIndex(x)); openHands = open;
+    ui.selected = null; ui.selectable = null; ui.dim = null;
+    render();
+  },
+}) : null;
+
 loadAtlas().then(async () => {
   setupToggles(); assignVoices(); fit();
+  if (replay) { replay.start(REPLAY); return; }
   if (account) await account.init(); // ログイン中なら、名前とアイコンはアカウントのもの
   if (AUTO) startMatch();
   else if (SITE && roomFromHash()) online.enter(roomFromHash());

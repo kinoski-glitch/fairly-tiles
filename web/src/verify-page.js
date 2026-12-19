@@ -15,7 +15,8 @@ function roomOf(text) {
 }
 
 // names: 席の番号 → 名前(場決めの結果「東 たろう」から)。結果の文の「席0」を名前にする
-function roundRow(x, names = []) {
+// replay: 検証OKの局を再生するアドレス(設計書「段階7: 牌譜の再生」)
+function roundRow(x, names = [], replay = null) {
   const row = el('div', null, 'round');
   const mark = x.ok === true ? ['検証OK', 'ok'] : x.ok === false ? ['検証NG', 'ng'] : ['検証なし', ''];
   const [kyoku, honba] = x.label.split(' ');
@@ -24,11 +25,18 @@ function roundRow(x, names = []) {
   if (x.ok === true && x.openDuringRound !== undefined) text += `(局の途中に記録だけで開けられた牌 ${x.openDuringRound}/${x.size}枚)`;
   if (x.ok === false) text = String(x.reason).replace(/席 ?(\d)/g, (all, s) => names[s] ?? all);
   if (x.ok === null && x.reason) text += `(${x.reason})`;
-  row.append(el('span', text));
+  const last = el('span', text);
+  if (x.ok === true && replay) {
+    const a = el('a', '再生', 'replay'); a.href = replay;
+    a.setAttribute('aria-label', `${x.n}局目を再生する`);
+    last.append(' ', a);
+  }
+  row.append(last);
   return row;
 }
 
 const namesOf = (m) => (m.seats || []).map((s) => s.replace(/^\S+ /, ''));
+const replayOf = (room, m, x) => `/?replay=${room}&m=${m.n}&r=${x.n}`;
 
 async function run(room) {
   const status = $('status'), report = $('report'), go = $('go');
@@ -45,7 +53,7 @@ async function run(room) {
     const rep = await verifyRoomLog(entries, {
       onRound: (row, mr) => {
         if (shown !== mr) { shown = mr; report.append(el('h3', `対局${mr.n}`)); if (mr.seats) report.append(el('p', '場決め: ' + mr.seats.join('・'), 'note')); }
-        report.append(roundRow(row, namesOf(mr)));
+        report.append(roundRow(row, namesOf(mr), replayOf(room, mr, row)));
         status.textContent = `検証しています…(${++done}局)`;
       },
     });
@@ -55,7 +63,7 @@ async function run(room) {
     for (const m of rep.matches) {
       report.append(el('h3', rep.matches.length > 1 ? `対局${m.n}` : '対局'));
       if (m.seats) report.append(el('p', '場決め: ' + m.seats.join('・'), 'note'));
-      for (const x of m.rounds) report.append(roundRow(x, namesOf(m)));
+      for (const x of m.rounds) report.append(roundRow(x, namesOf(m), replayOf(room, m, x)));
       if (m.final) report.append(el('p', `終局: ${m.final.rounds}局、点数 ${m.final.scores.join(' / ')}`));
       if (m.results !== undefined) report.append(el('p', `各端末が送った結果: ${m.results}件(記録から計算し直した結果と見比べた)`, 'note'));
     }

@@ -53,6 +53,7 @@ form.check button { font: 700 16px var(--f-ui); padding: 10px 18px; border-radiu
 form.check button:disabled { opacity: 0.5; cursor: default; }
 #status { min-height: 1.8em; color: var(--muted); }
 #report .round { display: grid; grid-template-columns: 6.5em 4.5em 1fr; gap: 0 8px; border-bottom: 1px solid var(--line); padding: 4px 0; font-size: 14px; }
+#report .round a.replay { font-weight: 700; white-space: nowrap; }
 #report .ok { color: var(--ok); font-weight: 700; }
 #report .ng { color: var(--ng); font-weight: 700; }
 #report .summary { font-size: 18px; font-weight: 700; margin: 16px 0; padding: 10px 14px; border: 2px solid var(--line); border-radius: 8px; }

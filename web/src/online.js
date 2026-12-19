@@ -256,7 +256,7 @@ export function createOnline(d) {
           members = seats.map((p) => st.state.joins.get(p));
           const seat = seats.indexOf(me(st));
           d.toast(null);
-          d.beginOnline({ names: members.map((x) => x.name), voices: members.map((x) => x.voice), icons: members.map((x) => x.icon), seat, cpu: members.some((x) => x.cpu), rules, drawn: !!b.draw });
+          d.beginOnline({ names: members.map((x) => x.name), voices: members.map((x) => x.voice), icons: members.map((x) => x.icon), seat, cpu: members.some((x) => x.cpu), rules, drawn: !!b.draw, replay: { room: st.room, match: m.n + 1 } });
           watchWaiting(st, channel.mailbox(seat), seats, members, seat);
         },
       });

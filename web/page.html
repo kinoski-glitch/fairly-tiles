@@ -88,6 +88,28 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
 #toggles .toggle[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 700; padding: 0 9px; }
 /* 鳴き・和了の大きな文字 */
+/* 牌譜の再生(replay.js): 左に今の出来事と見え方の切り替え、右に1手ずつの操作 */
+#replay { position: absolute; inset: 0; pointer-events: none; }
+#replay[hidden] { display: none; }
+#replay button { min-height: 36px; padding: 0 8px; border-radius: 10px; font-size: 12px; cursor: pointer; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#replay button[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 700; padding: 0 7px; }
+#replay button:disabled { opacity: .4; cursor: default; }
+#replay .rp-info { position: absolute; left: 10px; top: 66px; width: 170px; display: grid; gap: 6px; pointer-events: auto; }
+#replay .rp-cap { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 12px; line-height: 1.4; min-height: 44px; }
+#replay .rp-count { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#replay .rp-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#replay .rp-menu .wide { grid-column: 1 / -1; text-align: left; }
+#replay .rp-steps { position: absolute; right: 10px; top: 72px; width: 78px; display: grid; gap: 5px; pointer-events: auto; }
+#replay .rp-steps button { min-height: 38px; font-size: 14px; font-weight: 700; }
+#replay .rp-steps .next { min-height: 54px; font-size: 16px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#overlay .rp-rounds { display: grid; gap: 6px; }
+#overlay button.rp-round { display: grid; grid-template-columns: auto auto 1fr; gap: 4px 10px; align-items: center; text-align: left; min-height: 44px; padding: 4px 12px;
+  background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: 500; font-size: 13px; }
+#overlay button.rp-round[aria-current="true"] { border: 2px solid var(--accent); padding: 3px 11px; }
+#overlay button.rp-round .ok { font-size: 11px; font-weight: 700; border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; }
+#overlay .rp-mark { align-self: center; font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--mark); border-radius: 3px; padding: 1px 4px; margin: 0 4px 0 2px; }
+#overlay .rp-status { font-variant-numeric: tabular-nums; }
 #shouts { position: absolute; inset: 0; pointer-events: none; }
 .shout { position: absolute; transform: translate(-50%, -50%); font-size: 34px; font-weight: 900; letter-spacing: .06em; color: var(--mark);
   -webkit-text-stroke: 1.5px var(--felt-deep); paint-order: stroke fill; text-shadow: 0 2px 6px rgb(0 0 0 / .45); animation: shout 1.1s ease-out forwards; }

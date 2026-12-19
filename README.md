@@ -47,7 +47,7 @@ node tools/audit/check-site.mjs https://fairly-tiles.kinoski.workers.dev
 node tools/audit/verify.mjs <招待リンク>
 ```
 
-ブラウザでは https://fairly-tiles.kinoski.workers.dev/verify に招待リンクを入れます。どちらも、部屋のログだけから、牌山の混ぜ方の証明・全員の署名・各局の進行と点数を確かめ直します。部屋の記録は、最後の書き込みから1年で消えます。
+ブラウザでは https://fairly-tiles.kinoski.workers.dev/verify に招待リンクを入れます。どちらも、部屋のログだけから、牌山の混ぜ方の証明・全員の署名・各局の進行と点数を確かめ直します。ブラウザでは、検証OKの局を「再生」から1手ずつ見返せます(局が終わって公開された、全員の手牌と山の並びも見られます)。部屋の記録は、最後の書き込みから1年で消えます。
 
 ## 開発
 

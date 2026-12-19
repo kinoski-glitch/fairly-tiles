@@ -5,6 +5,7 @@ import { createDevice } from '../src/online/device.js';
 import { Session, createLocalRelay } from '../src/online/session.js';
 import { playOnlineMatch } from '../src/online/table.js';
 import { verifyRoomLog } from '../src/online/verify.js';
+import { viewsAt, wallAt, eventAt } from '../src/online/replay.js';
 import { sanitizeRules } from '../src/online/rules.js';
 import { createLocalLink } from '../src/game/link.js';
 import { attachCpu } from '../src/game/cpu.js';
@@ -88,4 +89,21 @@ function checkReplay(rp) {
     rp.events.forEach((ev, s) => { if (s !== e.seat) assert.equal(ev[i].tile, null); });
   });
   assert.ok(draws > 0);
+  // k 手目の卓の様子と山: 手牌の枚数が全員の見え方でそろい、残りの枚数が山と合う
+  for (let k = 0; k < len; k++) {
+    const views = viewsAt(rp, k), wall = wallAt(rp, k);
+    views.forEach((v, s) => {
+      assert.equal(v.hand.length + (v.drawn === null ? 0 : 1), views[0].handCounts[s]);
+      assert.deepEqual(v.handCounts, views[0].handCounts);
+    });
+    assert.equal(wall.live.length, views[0].wallRemaining);
+    assert.equal(wall.rinshan.length, 4);
+    assert.equal(wall.dora.slice(0, wall.shown).length, views[0].doraIndicators.length);
+    assert.deepEqual(wall.dora.slice(0, wall.shown), views[0].doraIndicators);
+    const ev = eventAt(rp, k);
+    if (ev.type === 'draw') assert.notEqual(ev.tile, null);
+  }
+  // 山の牌は、ツモる山・嶺上牌・ドラ・裏ドラと、すでに出た牌で全部
+  const w0 = wallAt(rp, 0);
+  assert.equal(w0.live.length + 13 * rp.n + w0.rinshan.length + 10, size);
 }
